@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+# vpn-sre — CLI dispatcher. Mirrors the Claude Code Skill commands so power-users
+# can run them from a regular terminal without invoking Claude.
+set -euo pipefail
+
+SCRIPT="$(readlink -f "$0" 2>/dev/null || python3 -c 'import os,sys; print(os.path.realpath(sys.argv[1]))' "$0")"
+ROOT="$(cd "$(dirname "$SCRIPT")/.." && pwd)"
+PLAYBOOKS="$ROOT/playbooks"
+
+usage() {
+    cat <<EOF
+vpn-sre — Claude Code SRE for your personal VPN
+
+Usage:
+  vpn-sre deploy [--provider=oracle-free|generic] [--restart-only]
+  vpn-sre health [--human|--json] [--auto]
+  vpn-sre add-user <name>
+  vpn-sre rotate-sni [--canary-only] [--candidate=<sni>]
+  vpn-sre rotate-ip
+  vpn-sre diagnose [--user=<email>]
+  vpn-sre cron-tick                    # for daily cron — runs health --auto + optional report
+  vpn-sre install                      # one-time setup (config.env scaffold)
+  vpn-sre version
+
+Config: ~/.config/vpn-sre/config.env (template: $ROOT/templates/config.env.example)
+Docs:   $ROOT/README.md
+EOF
+}
+
+case "${1:-}" in
+    deploy)       shift; exec bash "$PLAYBOOKS/deploy.sh" "$@" ;;
+    health)       shift; exec bash "$PLAYBOOKS/health.sh" "$@" ;;
+    add-user)     shift; exec bash "$PLAYBOOKS/add-user.sh" "$@" ;;
+    rotate-sni)   shift; exec bash "$PLAYBOOKS/rotate-sni.sh" "$@" ;;
+    rotate-ip)    shift; exec bash "$PLAYBOOKS/rotate-ip.sh" "$@" ;;
+    diagnose)     shift; exec bash "$PLAYBOOKS/diagnose.sh" "$@" ;;
+    cron-tick)
+        bash "$PLAYBOOKS/health.sh" --json | tee /tmp/vpn-sre-health.json
+        # In a full setup, this would pipe the JSON to claude --print with prompts/doctor.md
+        # For v0.1 we just exit non-zero if anything's wrong:
+        python3 -c "
+import json
+d = json.load(open('/tmp/vpn-sre-health.json'))
+bad = [k for k,v in d.items() if v is False or v == 'false']
+if bad:
+    print('PROBLEMS:', bad)
+    exit(1)
+print('OK')
+"
+        ;;
+    install)
+        DEST="${HOME}/.config/vpn-sre"
+        mkdir -p "$DEST"
+        if [[ -f "$DEST/config.env" ]]; then
+            echo "$DEST/config.env already exists — leaving it alone."
+        else
+            cp "$ROOT/templates/config.env.example" "$DEST/config.env"
+            chmod 0400 "$DEST/config.env"
+            echo "Scaffold written to $DEST/config.env (chmod 0400)."
+            echo "Edit it with your SSH host, Cloudflare token, etc., then run \`vpn-sre health\`."
+        fi
+        ;;
+    version|-v|--version) echo "vpn-sre 0.1.0" ;;
+    -h|--help|help|"") usage ;;
+    *) echo "unknown command: $1"; usage; exit 2 ;;
+esac

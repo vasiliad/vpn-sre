@@ -1,0 +1,15 @@
+# Donor SNI candidates for Reality, ranked by historical success rate (May 2026).
+# rotate-sni.sh probes each, picks the first one that passes canary.
+# Keep one per line. Comments allowed with #.
+# Avoid Microsoft / Apple defaults — too popular, under TSPU scrutiny.
+
+addons.mozilla.org
+dl.google.com
+update.googleapis.com
+cdn.jsdelivr.net
+tiles.services.mozilla.com
+api.openweathermap.org
+fonts.gstatic.com
+www.gstatic.com
+clients2.google.com
+api.github.com

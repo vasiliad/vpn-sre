@@ -1,0 +1,24 @@
+# Secrets
+config.env
+*.env
+!.env.example
+qrs/
+*.key
+*.pem
+
+# Local artifacts
+.DS_Store
+*.log
+__pycache__/
+*.pyc
+.venv/
+node_modules/
+
+# Editor
+.vscode/
+.idea/
+*.swp
+*~
+
+# Claude Code session-local
+.claude/settings.local.json
